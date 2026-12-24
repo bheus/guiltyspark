@@ -8,7 +8,15 @@ version="$(node -p "require('$repo/frontend/package-lock.json').packages['node_m
 image="guiltyspark-e2e:$version"
 
 docker build --quiet --platform linux/arm64 --build-arg "PLAYWRIGHT_VERSION=$version" \
-  -t "$image" "$repo/frontend/e2e" >/dev/null
+  --label guiltyspark-e2e -t "$image" "$repo/frontend/e2e" >/dev/null
+
+remove_superseded_images() {
+  docker images guiltyspark-e2e --format '{{.Repository}}:{{.Tag}}' | grep -vxF "$image" \
+    | xargs -n1 docker rmi
+  docker image prune --force --filter label=guiltyspark-e2e
+}
+# Best effort: Docker refuses to remove an image a concurrent run is still using.
+remove_superseded_images >/dev/null 2>&1 || true
 
 # Caches persist between runs: named volumes locally, host dirs in CI.
 if [[ -n "${E2E_CACHE_DIR:-}" ]]; then
